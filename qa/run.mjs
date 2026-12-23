@@ -81,6 +81,15 @@ function resolve(P) {
     for (let i = 0; i < 56; i++) { const d = new Date(D0 + i * 864e5).toISOString().slice(0, 10), ks = G.hardTags(d).map((t) => t.split("|")[0]); if (new Set(ks).size !== 3) same += 99; if (prev) for (const k of ks) { tot++; if (prev.includes(k)) same++; } prev = ks; }
     check(`上級：前の日の上級と同じ種類の割合が15%以下（種類が8以下のゲームは35%以下。${same}/${tot}）`, same / tot <= (G.kindsOf(2).length <= 8 ? 0.35 : 0.15), `${same}/${tot}`);
   }
+  { // 「いつでも」の入った選び肢が正解だけにならない（言葉で当たらない）。2026-12-24 より前の日は前のまま
+    const tags = (id, d) => Array.from({ length: 60 }, (_, i) => `${id}|${d}:n${i}`).map((t) => G.make(t));
+    const has = (P) => P.opts.filter((o) => /いつでも/.test(o) && o !== P.ans).length;
+    for (const id of ["itsudemo", "karinushi"]) {
+      const after = tags(id, "2026-12-25"), before = tags(id, "2026-12-20");
+      check(`貸し借り（${id}）：2026-12-24 から、まちがいにも「いつでも」が入る（言葉だけで当たらない）`, after.filter((P) => has(P) > 0).length >= 15 && after.every((P) => P.opts.includes(P.ans)), `${after.filter((P) => has(P) > 0).length}/60`);
+      check(`貸し借り（${id}）：2026-12-24 より前の日は前の選び肢のまま（過去の日を変えない）`, before.every((P) => has(P) === 0 && !P.opts.some((o) => /日を決めるので|1年前から|だけが、いつでも|までは、いつでも/.test(o))), "");
+    }
+  }
   check("問題：種類は22（やさしい6・ふつう9・むずかしい7）", G.KINDS.length === 22 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "6,9,7", [0, 1, 2].map((l) => G.kindsOf(l).length).join());
   const longWhy = [], longLook = [], longOpt = [];
   for (const k of G.KINDS) { if ([...k.why].length > 130) longWhy.push(k.id); if ([...k.look].length > 45 || [...k.key].length > 70) longLook.push(k.id); for (let s = 0; s < 200; s++) { const P = G.make(`${k.id}|len${s}`); for (const o of P.opts) if ([...o].length > 30) longOpt.push(`${k.id}:${o}`); if ([...P.q].length > 90) longOpt.push(`${k.id}:${P.q}`); } }
