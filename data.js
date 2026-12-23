@@ -62,6 +62,8 @@
     return shuffle(R, [ans, ...wrong]);
   }
   const pick = (R, a) => a[ri(R, 0, a.length - 1)];
+  // 正解の「いつでも」だけが目立たないよう、まちがいにも「いつでも」を入れた（2026-12-23 おもしろさの見直し）。過去の日は変えないので、この日より前は前の選び肢のまま
+  const NEW_WORD = "2026-12-24";
   const KINDS = [];
   const K = (id, lv, grp, media, name, look, key, why, src, make) => KINDS.push({ id, lv, grp, media, name, look, key, why, src, make });
   // 答えが場面によらず1つの問題（＠は場面と問いの両方で人の名前にする）
@@ -95,8 +97,8 @@
       return { q: `${WHO[w]}は友だちから${c}万円を借りた。利息の話は何もしていない。返すとき、友だちは？`, opts: o, ans, v: `${c}.${w}:${o.join(".")}`, a: {} }; });
   K("itsudemo", 0, "kaesu", "kaesu", "借りた人はいつでも返せる", "借りた人が返したいのかを見ます。", "借りた人は、返す日を決めたかどうかにかかわらず、いつでも返せます。",
     "借主は、返還の時期の定めの有無にかかわらず、いつでも返還をすることができます（民法 第591条第2項）。", ["m591"],
-    (R, lv) => { const w = ri(R, 0, 3), c = pick(R, [1, 2, 5, 10]), t = ri(R, 0, 2), sc = ["お金ができた", "早く返して、すっきりしたい", "給料が入った"][t], ans = "いつでも返せる",
-        o = choose(R, lv, ans, ["1年たつまで返せない", "貸した人が許したときだけ返せる", "返す日は貸した人が決める"]);
+    (R, lv, date) => { const w = ri(R, 0, 3), c = pick(R, [1, 2, 5, 10]), t = ri(R, 0, 2), sc = ["お金ができた", "早く返して、すっきりしたい", "給料が入った"][t], ans = "いつでも返せる",
+        o = choose(R, lv, ans, ["1年たつまで返せない", "貸した人が許したときだけ返せる", "返す日は貸した人が決める", ...(date < NEW_WORD ? [] : ["貸した人がいつでも日を決めるので、その日まで返せない", "返す日の1年前からなら、いつでも返せる"])]);
       return { q: `${WHO[w]}は友だちから${c}万円を借りた。返す日は決めていない。${sc}ので、明日返したい。${WHO[w]}は？`, opts: o, ans, v: `${c}.${t}.${w}:${o.join(".")}`, a: {} }; });
   K("matagashi", 0, "tadagari", "tadagari", "ただで借りた物を、ほかの人に使わせる", "貸した人が許したかを見ます。", "ただで借りた物は、貸した人の許しがなければ、ほかの人に使わせられません。",
     "借主は、貸主の承諾を得なければ、第三者に借用物の使用又は収益をさせることができません（民法 第594条第2項）。", ["m594"],
@@ -166,8 +168,8 @@
       return { q: `${WHO[w]}は知り合いの${THING[x]}を、ただで「5年間」借りる約束をした。2年目に、${t ? "貸した知り合いが亡くなった" : `借りた${WHO[w]}が亡くなった`}。この貸し借りは？`, opts: o, ans, v: `${x}.${t}.${w}:${o.join(".")}`, a: {} }; });
   K("karinushi", 2, "kaesu", "kaesu", "ただで借りた人は、いつでもやめられる", "やめたいのが、借りた人かを見ます。", "ただで物を借りた人は、期間を決めていても、いつでもやめて返せます。",
     "使用貸借の借主は、いつでも契約の解除をすることができます（民法 第598条第3項）。", ["m598"],
-    (R, lv) => { const w = ri(R, 0, 3), x = ri(R, 0, THING.length - 1), k = pick(R, [6, 12, 24]), ans = "いつでもやめて返せる",
-        o = choose(R, lv, ans, [`${ago(k)}たつまで返せない`, "貸した人が許したときだけやめられる", "損害を払わないとやめられない", "期間の半分がたてばやめられる"]);
+    (R, lv, date) => { const w = ri(R, 0, 3), x = ri(R, 0, THING.length - 1), k = pick(R, [6, 12, 24]), ans = "いつでもやめて返せる",
+        o = choose(R, lv, ans, [`${ago(k)}たつまで返せない`, "貸した人が許したときだけやめられる", "損害を払わないとやめられない", "期間の半分がたてばやめられる", ...(date < NEW_WORD ? [] : ["貸した人だけが、いつでもやめられる", "期間が終わるまでは、いつでもやめられない"])]);
       return { q: `${WHO[w]}は友だちの${THING[x]}を、ただで「${ago(k)}」借りる約束をした。でも、もう使わなくなった。${WHO[w]}は？`, opts: o, ans, v: `${x}.${k}.${w}:${o.join(".")}`, a: {} }; });
   K("kachi", 2, "kariru", "kariru", "同じ物で返せなくなったら", "同じ物がもう手に入らないかを見ます。", "使ってなくなる物を借りて、同じ物で返せなくなったら、その時の値段のお金を返します。",
     "借主が貸主から受け取った物と種類、品質及び数量の同じ物をもって返還をすることができなくなったときは、その時における物の価額を償還しなければなりません（民法 第592条）。", ["m592"],
@@ -203,7 +205,7 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = Object.prototype.hasOwnProperty.call(BY, kind) ? BY[kind] : null;
     if (!k) return null;
-    const p = k.make(rng(seedOf(tag)), k.lv);
+    const dm = /\|(\d{4}-\d{2}-\d{2})/.exec(String(tag)), p = k.make(rng(seedOf(tag)), k.lv, dm ? dm[1] : "9999-12-31");
     return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, grp: k.grp, gwhy: GRP_WHY[k.grp], media: MEDIA[k.media], type: "act", rev: false, src: k.src.map((s) => SRC[s]), ...p };
   }
   const keyOf = (P) => `${P.kind}:${P.q}:${P.opts.slice().sort().join("/")}`;
